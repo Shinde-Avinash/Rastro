@@ -6,7 +6,7 @@ const FoodCard = ({ item }) => {
       <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '10px', marginBottom: '10px' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ fontSize: '1rem' }}>{item.name}</h3>
-          <span style={{ fontWeight: 'bold' }}>{item.price} BDT</span>
+          <span style={{ fontWeight: 'bold' }}>₹ {item.price}</span>
       </div>
       <div style={{display: 'flex', alignItems: 'center', gap: '2px', color: '#ffc107', margin: '5px 0', fontSize: '12px'}}>
           {[...Array(5)].map((_, i) => <FaStar key={i} color={i < Math.round(item.rating) ? '#ffc107' : '#444'} />)}

@@ -26,10 +26,20 @@ export const CartProvider = ({ children }) => {
       setCartItems(prev => prev.filter(i => i.id !== id));
   };
 
+  const updateQuantity = (id, delta) => {
+      setCartItems(prev => prev.map(item => {
+          if (item.id === id) {
+              const newQty = item.qty + delta;
+              return newQty > 0 ? { ...item, qty: newQty } : item;
+          }
+          return item;
+      }));
+  };
+
   const clearCart = () => setCartItems([]);
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, clearCart }}>
+    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, updateQuantity, clearCart }}>
       {children}
     </CartContext.Provider>
   );

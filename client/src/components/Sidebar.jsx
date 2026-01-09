@@ -20,6 +20,10 @@ const Sidebar = () => {
       menuItems.push({ icon: FaCog, label: 'Admin Panel', path: '/admin' });
   }
 
+  if (user?.role === 'chef') {
+      menuItems.push({ icon: FaUtensils, label: 'Chef Dashboard', path: '/chef' });
+  }
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -32,39 +36,43 @@ const Sidebar = () => {
       padding: '2rem',
       display: 'flex',
       flexDirection: 'column',
-      justifyContent: 'space-between',
-      borderRight: '1px solid #2a2c3a'
+      gap: '1.5rem', // Uniform spacing
+      borderRight: '1px solid #2a2c3a',
+      height: '100vh', // Ensure full height
+      position: 'sticky',
+      top: 0
     }}>
-      <div>
-        <div style={{ marginBottom: '3rem', fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
-           <span style={{color: 'var(--accent-yellow)'}}>Rastro</span>
-        </div>
-
-        <nav>
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {menuItems.map((item, index) => (
-              <li key={index}>
-                <NavLink 
-                  to={item.path}
-                  style={({ isActive }) => ({
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '15px',
-                    color: isActive ? 'var(--accent-blue)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    fontSize: '1rem',
-                    textDecoration: 'none'
-                  })}
-                >
-                  <item.icon size={18} />
-                  <span>{item.label}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      {/* 1. Logo */}
+      <div style={{ fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '10px' }}>
+         <span style={{color: 'var(--accent-yellow)'}}>Rastro</span>
       </div>
 
+      {/* 2. Menu Items */}
+      <nav>
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', listStyle: 'none', padding: 0 }}>
+          {menuItems.map((item, index) => (
+            <li key={index}>
+              <NavLink 
+                to={item.path}
+                style={({ isActive }) => ({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '15px',
+                  color: isActive ? 'var(--accent-blue)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontSize: '1rem',
+                  textDecoration: 'none'
+                })}
+              >
+                <item.icon size={18} />
+                <span>{item.label}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {/* 3. Logout */}
       <div 
         onClick={handleLogout}
         style={{
@@ -75,7 +83,7 @@ const Sidebar = () => {
           cursor: 'pointer'
         }}
       >
-        <FaSignOutAlt />
+        <FaSignOutAlt size={18} />
         <span>Logout</span>
       </div>
     </div>

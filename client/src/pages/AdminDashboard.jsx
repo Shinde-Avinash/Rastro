@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title } from 'chart.js';
+import { Pie, Bar } from 'react-chartjs-2';
 import { useNotification } from '../context/NotificationContext';
-import { FaUser, FaEdit, FaTrash, FaPlus } from 'react-icons/fa';
+import { FaUser, FaEdit, FaTrash, FaPlus, FaMoneyBillWave, FaShoppingBag, FaUsers } from 'react-icons/fa';
+
+ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title);
 
 // --- REPLACEMENT CONTENT ---
 // Since the file is large, I will replace the component logic significantly. Use 'multi_replace_file_content' if targeting specific blocks.
@@ -18,9 +22,10 @@ import { FaUser, FaEdit, FaTrash, FaPlus } from 'react-icons/fa';
 
 const AdminDashboard = () => {
     const { showNotification } = useNotification();
-    const [activeTab, setActiveTab] = useState('reservations');
+    const [activeTab, setActiveTab] = useState('dashboard');
     
     // Data States
+    const [stats, setStats] = useState(null);
     const [reservations, setReservations] = useState([]);
     const [users, setUsers] = useState([]);
     const [menuItems, setMenuItems] = useState([]);
@@ -38,20 +43,25 @@ const AdminDashboard = () => {
     // Edit States
     const [editingMenuItem, setEditingMenuItem] = useState(null); 
     const [editingOfferItem, setEditingOfferItem] = useState(null);
+    const [editingUserItem, setEditingUserItem] = useState(null);
+    const [userPage, setUserPage] = useState(1);
+    const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'user', address: '', phone: '', avatar: '' });
     const [selectedFile, setSelectedFile] = useState(null);
 
     const fetchData = async () => {
         try {
-            const [resData, userData, menuData, offerData] = await Promise.all([
+            const [resData, userData, menuData, offerData, statsData] = await Promise.all([
                 axios.get('http://localhost:5000/api/reservations'),
                 axios.get('http://localhost:5000/api/users'),
                 axios.get('http://localhost:5000/api/menu-items'),
-                axios.get('http://localhost:5000/api/offers')
+                axios.get('http://localhost:5000/api/offers'),
+                axios.get('http://localhost:5000/api/admin/dashboard-stats')
             ]);
             setReservations(resData.data);
             setUsers(userData.data);
             setMenuItems(menuData.data);
             setOffers(offerData.data);
+            setStats(statsData.data);
         } catch (error) {
             console.error("Error fetching admin data", error);
         }
@@ -78,7 +88,7 @@ const AdminDashboard = () => {
             await axios.put(`http://localhost:5000/api/reservations/${id}/confirm`);
             showNotification('Reservation Confirmed', 'success');
             fetchData();
-        } catch (err) { showNotification('Failed to confirm', 'error'); }
+        } catch (error) { console.error(error); showNotification('Failed to confirm', 'error'); }
     };
 
     const handleDeleteReservation = async (id) => {
@@ -87,7 +97,7 @@ const AdminDashboard = () => {
             await axios.delete(`http://localhost:5000/api/reservations/${id}`);
             showNotification('Reservation Deleted', 'success');
             fetchData();
-        } catch (err) { showNotification('Failed to delete', 'error'); }
+        } catch (error) { console.error(error); showNotification('Failed to delete', 'error'); }
     };
 
     // MENUS
@@ -117,7 +127,7 @@ const AdminDashboard = () => {
             setEditingMenuItem(null);
             setSelectedFile(null);
             fetchData();
-        } catch (err) { showNotification('Operation failed', 'error'); }
+        } catch (err) { console.error(err); showNotification('Operation failed', 'error'); }
     };
 
     const handleEditMenuClick = (item) => {
@@ -132,7 +142,7 @@ const AdminDashboard = () => {
             await axios.delete(`http://localhost:5000/api/menu-items/${id}`);
             showNotification('Item Deleted', 'success');
             fetchData();
-        } catch (err) { showNotification('Delete failed', 'error'); }
+        } catch (err) { console.error(err); showNotification('Delete failed', 'error'); }
     };
 
     // OFFERS
@@ -149,7 +159,7 @@ const AdminDashboard = () => {
             setOfferForm({ title: '', discount: '', description: '', color: '#4caf50' });
             setEditingOfferItem(null);
             fetchData();
-        } catch (err) { showNotification('Failed to save offer', 'error'); }
+        } catch (err) { console.error(err); showNotification('Failed to save offer', 'error'); }
     };
 
     const handleEditOfferClick = (offer) => {
@@ -164,18 +174,29 @@ const AdminDashboard = () => {
             await axios.delete(`http://localhost:5000/api/offers/${id}`);
             showNotification('Offer Deleted', 'success');
             fetchData();
-        } catch (err) { showNotification('Failed to delete offer', 'error'); }
+        } catch (err) { console.error(err); showNotification('Failed to delete offer', 'error'); }
     };
 
     // USERS
-    const handleRoleUpdate = async (user) => {
-        const newRole = user.role === 'admin' ? 'user' : 'admin';
-        if (!confirm(`Change role of ${user.name} to ${newRole}?`)) return;
+    const handleAddOrUpdateUser = async (e) => {
+        e.preventDefault();
         try {
-            await axios.put(`http://localhost:5000/api/users/${user.id}`, { role: newRole });
-            showNotification(`User role updated to ${newRole}`, 'success');
+            if (editingUserItem) {
+                await axios.put(`http://localhost:5000/api/users/${editingUserItem}`, userForm);
+                showNotification('User Updated', 'success');
+            } else {
+                await axios.post('http://localhost:5000/api/users', userForm);
+                showNotification('User Created', 'success');
+            }
+            setUserForm({ name: '', email: '', password: '', role: 'user', address: '', phone: '', avatar: '' });
+            setEditingUserItem(null);
             fetchData();
-        } catch (err) { showNotification('Failed to update role', 'error'); }
+        } catch (err) { console.error(err); showNotification('Operation failed', 'error'); }
+    };
+
+    const handleEditUserClick = (user) => {
+        setUserForm({ ...user, password: '' });
+        setEditingUserItem(user.id);
     };
 
     const handleDeleteUser = async (id) => {
@@ -184,7 +205,7 @@ const AdminDashboard = () => {
             await axios.delete(`http://localhost:5000/api/users/${id}`);
             showNotification('User deleted', 'success');
             fetchData();
-        } catch (err) { showNotification('Failed to delete user', 'error'); }
+        } catch (err) { console.error(err); showNotification('Failed to delete user', 'error'); }
     };
 
     return (
@@ -193,16 +214,17 @@ const AdminDashboard = () => {
 
             {/* Tabs */}
             <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', borderBottom: '1px solid #333', overflowX: 'auto' }}>
-                {['reservations', 'users', 'menus', 'offers'].map(tab => (
+                {['dashboard', 'reservations', 'users', 'menus', 'offers'].map(tab => (
                     <button 
                         key={tab}
                         onClick={() => {
                             setActiveTab(tab);
-                            // Clear edit states when switching main tabs
                             setEditingMenuItem(null);
                             setMenuForm({ name: '', price: '', category: 'Menu', description: '', image_url: '' });
                             setEditingOfferItem(null);
                             setOfferForm({ title: '', discount: '', description: '', color: '#4caf50' });
+                            setEditingUserItem(null);
+                            setUserForm({ name: '', email: '', password: '', role: 'user', address: '', phone: '', avatar: '' });
                         }}
                         style={{
                             background: activeTab === tab ? 'var(--accent-blue)' : 'transparent',
@@ -223,6 +245,70 @@ const AdminDashboard = () => {
 
             {/* Content */}
             <div style={{ minHeight: '400px' }}>
+
+                {/* DASHBOARD STATS */}
+                {activeTab === 'dashboard' && stats && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                        {/* Summary Cards */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
+                            <div style={cardStyle}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <h3>Total Revenue</h3>
+                                    <FaMoneyBillWave size={24} color="#00C851" />
+                                </div>
+                                <p style={{ fontSize: '1.8rem', fontWeight: 'bold', margin: '10px 0 0' }}>₹ {stats?.totalRevenue?.toLocaleString() ?? 0}</p>
+                            </div>
+                            <div style={cardStyle}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <h3>Total Orders</h3>
+                                    <FaShoppingBag size={24} color="#33b5e5" />
+                                </div>
+                                <p style={{ fontSize: '1.8rem', fontWeight: 'bold', margin: '10px 0 0' }}>{stats?.totalOrders ?? 0}</p>
+                            </div>
+                            <div style={cardStyle}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <h3>Total Users</h3>
+                                    <FaUsers size={24} color="#ffbb33" />
+                                </div>
+                                <p style={{ fontSize: '1.8rem', fontWeight: 'bold', margin: '10px 0 0' }}>{stats?.totalUsers ?? 0}</p>
+                            </div>
+                        </div>
+
+                        {/* Charts Area */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                            <div style={{ ...cardStyle, minHeight: '300px' }}>
+                                <h3 style={{marginBottom: '20px'}}>Order Status Distribution</h3>
+                                <div style={{ height: '250px', display: 'flex', justifyContent: 'center' }}>
+                                    <Pie data={{
+                                        labels: Object.keys(stats.statusCounts || {}),
+                                        datasets: [{
+                                            data: Object.values(stats.statusCounts || {}),
+                                            backgroundColor: ['#ffc107', '#2196f3', '#4caf50', '#9e9e9e', '#ff4444'],
+                                            borderWidth: 0
+                                        }]
+                                    }} options={{ maintainAspectRatio: false }} />
+                                </div>
+                            </div>
+                            <div style={cardStyle}>
+                                <h3 style={{marginBottom: '15px'}}>Recent Orders</h3>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {(stats?.recentOrders || []).map(order => (
+                                        <div key={order.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #444', paddingBottom: '10px' }}>
+                                            <div>
+                                                <span style={{fontWeight: 'bold'}}>#{order.id}</span>
+                                                <span style={{marginLeft: '10px', fontSize: '0.9rem', color: '#ccc'}}>{order.user_name}</span>
+                                            </div>
+                                            <div style={{textAlign: 'right'}}>
+                                                <span style={{display: 'block', color: '#00C851'}}>₹ {order.total_amount}</span>
+                                                <span style={{fontSize: '0.8rem', color: '#aaa'}}>{order.status}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
                 
                 {/* RESERVATIONS */}
                 {activeTab === 'reservations' && (
@@ -252,26 +338,68 @@ const AdminDashboard = () => {
                     </div>
                 )}
 
-                {/* USERS */}
+                {/* USERS MANAGEMENT */}
                 {activeTab === 'users' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                        {users.map(u => (
-                            <div key={u.id} style={{ background: 'var(--bg-sidebar)', padding: '1.5rem', borderRadius: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
-                                <button onClick={() => handleDeleteUser(u.id)} style={{position: 'absolute', top: '10px', right: '10px', background: 'transparent', color: '#ff4444'}}><FaTrash /></button>
-                                <img src={u.avatar} style={{ width: '80px', height: '80px', borderRadius: '50%', marginBottom: '1rem' }} />
-                                <h3 style={{ fontSize: '1.1rem' }}>{u.name}</h3>
-                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1rem' }}>{u.email}</p>
-                                <button 
-                                    onClick={() => handleRoleUpdate(u)}
-                                    style={{ 
-                                        background: u.role === 'admin' ? '#ff4444' : '#33b5e5', 
-                                        color: 'white', border: 'none', padding: '5px 10px', borderRadius: '5px', cursor: 'pointer', fontSize: '0.8rem' 
-                                    }}
-                                >
-                                    Make {u.role === 'admin' ? 'User' : 'Admin'}
-                                </button>
-                            </div>
-                        ))}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) 1fr', gap: '2rem' }}>
+                        {/* List */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            <h2 style={{marginBottom: '1rem'}}>Users</h2>
+                            {paginate(users, userPage).map(u => (
+                                <div key={u.id} style={{ background: 'var(--bg-sidebar)', padding: '1rem', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
+                                        <img src={u.avatar} style={{width:'50px', height:'50px', borderRadius:'50px', objectFit:'cover'}} />
+                                        <div>
+                                            <h4 style={{margin:0}}>{u.name} <span style={{fontSize:'0.7rem', color: u.role==='admin'?'#ff4444':'#33b5e5', border: '1px solid', padding: '2px 5px', borderRadius: '4px', marginLeft: '5px'}}>{u.role}</span></h4>
+                                            <span style={{fontSize:'0.8rem', color:'var(--text-secondary)'}}>{u.email}</span>
+                                        </div>
+                                    </div>
+                                    <div style={{display: 'flex', gap: '10px'}}>
+                                        <button onClick={() => handleEditUserClick(u)} style={{background: '#33b5e5', color:'white', border:'none', padding:'8px', borderRadius:'5px', cursor:'pointer'}}><FaEdit /></button>
+                                        <button onClick={() => handleDeleteUser(u.id)} style={{background: '#ff4444', color:'white', border:'none', padding:'8px', borderRadius:'5px', cursor:'pointer'}}><FaTrash /></button>
+                                    </div>
+                                </div>
+                            ))}
+
+                            {/* Pagination Controls */}
+                            {users.length > ITEMS_PER_PAGE && (
+                                <div style={{display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '1rem', alignItems: 'center'}}>
+                                    <button 
+                                        onClick={() => setUserPage(prev => Math.max(prev - 1, 1))} 
+                                        disabled={userPage === 1}
+                                        style={{...btnStyle, opacity: userPage === 1 ? 0.5 : 1, cursor: userPage === 1 ? 'not-allowed' : 'pointer'}}
+                                    >Prev</button>
+                                    <span>Page {userPage} of {totalPages(users)}</span>
+                                    <button 
+                                        onClick={() => setUserPage(prev => Math.min(prev + 1, totalPages(users)))} 
+                                        disabled={userPage === totalPages(users)}
+                                        style={{...btnStyle, opacity: userPage === totalPages(users) ? 0.5 : 1, cursor: userPage === totalPages(users) ? 'not-allowed' : 'pointer'}}
+                                    >Next</button>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Form */}
+                        <div style={{ background: 'var(--bg-sidebar)', padding: '2rem', borderRadius: '15px', height: 'fit-content' }}>
+                            <h2 style={{ marginBottom: '1.5rem' }}>{editingUserItem ? 'Edit User' : 'Add New User'}</h2>
+                            <form onSubmit={handleAddOrUpdateUser} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                <input value={userForm.name} onChange={e => setUserForm({...userForm, name: e.target.value})} placeholder="Full Name" required style={inputStyle} />
+                                <input value={userForm.email} onChange={e => setUserForm({...userForm, email: e.target.value})} placeholder="Email Address" type="email" required style={inputStyle} />
+                                <input value={userForm.password} onChange={e => setUserForm({...userForm, password: e.target.value})} placeholder={editingUserItem ? "New Password (leave blank to keep)" : "Password"} required={!editingUserItem} type="password" style={inputStyle} />
+                                <select value={userForm.role} onChange={e => setUserForm({...userForm, role: e.target.value})} style={inputStyle}>
+                                    <option value="user">User</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                                <input value={userForm.phone} onChange={e => setUserForm({...userForm, phone: e.target.value})} placeholder="Phone Number" style={inputStyle} />
+                                <textarea value={userForm.address} onChange={e => setUserForm({...userForm, address: e.target.value})} placeholder="Address" rows="2" style={inputStyle} />
+                                <div style={{display: 'flex', flexDirection: 'column', gap: '5px'}}>
+                                    <input value={userForm.avatar} onChange={e => setUserForm({...userForm, avatar: e.target.value})} placeholder="Avatar URL" style={inputStyle} />
+                                    {userForm.avatar && <img src={userForm.avatar} alt="Preview" style={{width: '40px', height: '40px', borderRadius: '50%', marginTop: '5px'}} />}
+                                </div>
+
+                                <button type="submit" style={btnStyle}>{editingUserItem ? 'Update User' : 'Create User'}</button>
+                                {editingUserItem && <button type="button" onClick={() => { setEditingUserItem(null); setUserForm({ name: '', email: '', password: '', role: 'user', address: '', phone: '', avatar: '' }); }} style={{...btnStyle, background: '#555', marginTop: '5px'}}>Cancel Edit</button>}
+                            </form>
+                        </div>
                     </div>
                 )}
 
@@ -287,7 +415,7 @@ const AdminDashboard = () => {
                                         <img src={item.image_url} style={{width:'50px', height:'50px', borderRadius:'10px', objectFit:'cover'}} />
                                         <div>
                                             <h4 style={{margin:0}}>{item.name}</h4>
-                                            <span style={{fontSize:'0.8rem', color:'var(--text-secondary)'}}>{item.category} - {item.price} BDT</span>
+                                            <span style={{fontSize:'0.8rem', color:'var(--text-secondary)'}}>{item.category} - ₹ {item.price}</span>
                                         </div>
                                     </div>
                                     <div style={{display: 'flex', gap: '10px'}}>
@@ -428,6 +556,13 @@ const btnStyle = {
     fontWeight: 'bold',
     border: 'none',
     cursor: 'pointer'
+};
+
+const cardStyle = {
+    backgroundColor: 'var(--bg-sidebar)',
+    padding: '20px',
+    borderRadius: '15px',
+    boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
 };
 
 export default AdminDashboard;

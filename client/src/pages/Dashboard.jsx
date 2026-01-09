@@ -1,8 +1,6 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { FaStar } from 'react-icons/fa';
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
-import { Pie } from 'react-chartjs-2';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -10,13 +8,11 @@ import { useNotification } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 import { useSearch } from '../context/SearchContext';
 
-ChartJS.register(ArcElement, Tooltip, Legend);
-
 const Dashboard = () => {
   const navigate = useNavigate();
   const [trending, setTrending] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
-  const [stats, setStats] = useState([]);
+  // const [stats, setStats] = useState([]); // Removed unused stats
   const [reviews, setReviews] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   
@@ -91,16 +87,14 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [trendingRes, menuRes, statsRes, reviewsRes] = await Promise.all([
+        const [trendingRes, menuRes, reviewsRes] = await Promise.all([
           axios.get('http://localhost:5000/api/trending-foods'),
           axios.get('http://localhost:5000/api/menu-items'),
-          axios.get('http://localhost:5000/api/stats'),
           axios.get('http://localhost:5000/api/reviews')
         ]);
 
         setTrending(trendingRes.data);
         setMenuItems(menuRes.data);
-        setStats(statsRes.data);
         setReviews(reviewsRes.data);
       } catch (error) {
         console.error("Error fetching dashboard data", error);
@@ -137,16 +131,7 @@ const Dashboard = () => {
 
   const paginate = (pageNumber) => setCurrentPage(pageNumber);
 
-  const chartData = {
-    labels: stats.map(s => s.label),
-    datasets: [
-      {
-        data: stats.map(s => s.value),
-        backgroundColor: ['#00bcd4', '#ffc107', '#4caf50', '#f44336'],
-        borderWidth: 0,
-      },
-    ],
-  };
+
 
 
 
@@ -190,7 +175,7 @@ const Dashboard = () => {
               <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '10px', marginBottom: '10px' }} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h3 style={{ fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px' }}>{item.name}</h3>
-                  <span style={{ fontWeight: 'bold' }}>{item.price}</span>
+                  <span style={{ fontWeight: 'bold' }}>₹ {item.price}</span>
               </div>
               <div style={{display: 'flex', alignItems: 'center', gap: '2px', color: '#ffc107', margin: '5px 0', fontSize: '12px'}}>
                   {[...Array(5)].map((_, i) => <FaStar key={i} />)}
@@ -229,7 +214,7 @@ const Dashboard = () => {
                               <p style={{fontSize: '0.8rem', color: 'var(--text-secondary)'}}>{item.description}</p>
                           </div>
                       </div>
-                      <span style={{fontWeight: '600'}}>{item.price} BDT</span>
+                      <span style={{fontWeight: '600'}}>₹ {item.price}</span>
                   </div>
               ))}
               
@@ -286,12 +271,7 @@ const Dashboard = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-               {/* Stats Chart */}
-               <div style={{ backgroundColor: 'var(--bg-sidebar)', padding: '1.5rem', borderRadius: '15px', minHeight: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                   <div style={{width: '200px'}}>
-                     {stats.length > 0 && <Pie data={chartData} options={{plugins: {legend: {position: 'left'}}}} />}
-                   </div>
-               </div>
+
 
                {/* Reviews */}
                <div style={{ backgroundColor: 'var(--bg-sidebar)', padding: '1.5rem', borderRadius: '15px' }}>
@@ -458,7 +438,7 @@ const Dashboard = () => {
                     </div>
 
                     <div style={{ fontSize: '2rem', fontWeight: 'bold', color: 'var(--primary-color, #ffc107)' }}>
-                        {selectedItem.price}
+                        ₹ {selectedItem.price}
                     </div>
 
                     <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6', fontSize: '1.1rem' }}>

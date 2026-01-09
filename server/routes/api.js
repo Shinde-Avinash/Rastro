@@ -100,12 +100,7 @@ router.get('/menu-items', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.get('/stats', async (req, res) => {
-  try {
-    const [rows] = await db.query("SELECT * FROM stats");
-    res.json(rows);
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+
 
 
 router.get('/reviews', async (req, res) => {
@@ -191,12 +186,19 @@ router.get('/users', async (req, res) => {
 
 router.put('/users/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, avatar, role, address, phone } = req.body;
+    const { name, email, password, avatar, role, address, phone } = req.body;
     try {
         // Dynamic update
         let query = "UPDATE users SET ";
         const params = [];
         if (name !== undefined) { query += "name = ?, "; params.push(name); }
+        if (email !== undefined) { query += "email = ?, "; params.push(email); }
+        if (password) { 
+            const salt = await bcrypt.genSalt(10);
+            const hashedPassword = await bcrypt.hash(password, salt);
+            query += "password = ?, "; 
+            params.push(hashedPassword); 
+        }
         if (avatar !== undefined) { query += "avatar = ?, "; params.push(avatar); }
         if (role !== undefined) { query += "role = ?, "; params.push(role); }
         if (address !== undefined) { query += "address = ?, "; params.push(address); }
@@ -218,8 +220,13 @@ router.put('/users/:id', async (req, res) => {
         const [result] = await db.query(query, params);
         
         if (result.affectedRows === 0) {
-            console.log("No rows affected for ID:", id);
-            return res.status(404).json({ error: 'User not found or no changes made' });
+            // Verify if user exists first
+            const [check] = await db.query("SELECT id FROM users WHERE id = ?", [id]);
+            if (check.length === 0) return res.status(404).json({ error: 'User not found' });
+            
+            // If user exists but no changes were made (same data), just return the user
+            const [users] = await db.query("SELECT id, name, email, role, avatar, address, phone FROM users WHERE id = ?", [id]);
+            return res.json(users[0]);
         }
         
         // Return updated user
@@ -229,6 +236,27 @@ router.put('/users/:id', async (req, res) => {
         console.error("Update User Error Stack:", err.stack);
         res.status(500).json({ error: err.message || "Internal Server Error" }); 
     }
+});
+
+router.post('/users', async (req, res) => {
+    const { name, email, password, role, avatar, address, phone } = req.body;
+    try {
+        // Check if user exists
+        const [exists] = await db.query("SELECT * FROM users WHERE email = ?", [email]);
+        if (exists.length > 0) return res.status(400).json({ error: 'User already exists' });
+
+        // Hash Password
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+        
+        // Use default if not provided
+        const userAvatar = avatar || `https://randomuser.me/api/portraits/lego/${Math.floor(Math.random() * 9)}.jpg`;
+
+        const query = "INSERT INTO users (name, email, password, role, avatar, address, phone) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        await db.query(query, [name, email, hashedPassword, role || 'user', userAvatar, address || '', phone || '']);
+
+        res.status(201).json({ message: 'User created successfully' });
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 
@@ -291,5 +319,97 @@ router.put('/offers/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+
+// --- ORDER MANAGEMENT ---
+
+// Create Orders Table (if not exists)
+const createOrdersTable = async () => {
+    try {
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS orders (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_name VARCHAR(100),
+                total_amount DECIMAL(10, 2),
+                payment_method VARCHAR(50),
+                items JSON,
+                status VARCHAR(20) DEFAULT 'Pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        console.log("Orders table checked/created");
+    } catch (err) {
+        console.error("Error creating orders table:", err);
+    }
+};
+createOrdersTable();
+
+router.post('/orders', async (req, res) => {
+    const { user_name, total_amount, payment_method, items } = req.body;
+    try {
+        const query = "INSERT INTO orders (user_name, total_amount, payment_method, items) VALUES (?, ?, ?, ?)";
+        await db.query(query, [user_name, total_amount, payment_method, JSON.stringify(items)]);
+        res.json({ message: 'Order placed successfully' });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/orders/:id/status', async (req, res) => {
+    const { id } = req.params;
+    const { status } = req.body;
+    try {
+        await db.query("UPDATE orders SET status = ? WHERE id = ?", [status, id]);
+        res.json({ message: `Order status updated to ${status}` });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.get('/orders', async (req, res) => {
+    const { user_name } = req.query;
+    try {
+        let query = "SELECT * FROM orders";
+        const params = [];
+        
+        if (user_name) {
+            query += " WHERE user_name = ?";
+            params.push(user_name);
+        }
+        
+        query += " ORDER BY created_at DESC";
+
+        const [rows] = await db.query(query, params);
+        // Parse items back to JSON
+        const orders = rows.map(order => ({
+            ...order,
+            items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items
+        }));
+        res.json(orders);
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.get('/admin/dashboard-stats', async (req, res) => {
+    try {
+        const [orders] = await db.query("SELECT total_amount, status FROM orders");
+        const [users] = await db.query("SELECT count(*) as count FROM users");
+        const [recentOrders] = await db.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 5");
+
+        const totalRevenue = orders.reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
+        const totalOrders = orders.length;
+        const totalUsers = users[0].count;
+        
+        const statusCounts = orders.reduce((acc, order) => {
+            acc[order.status] = (acc[order.status] || 0) + 1;
+            return acc;
+        }, {});
+
+        res.json({
+            totalRevenue,
+            totalOrders,
+            totalUsers,
+            statusCounts,
+            recentOrders: recentOrders.map(order => ({
+                ...order,
+                items: typeof order.items === 'string' ? JSON.parse(order.items) : order.items
+            }))
+        });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
 module.exports = router;

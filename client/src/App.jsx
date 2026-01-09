@@ -16,6 +16,7 @@ import Guide from './pages/Guide';
 import Feed from './pages/Feed';
 import Reviews from './pages/Reviews';
 import AdminDashboard from './pages/AdminDashboard';
+import ChefDashboard from './pages/ChefDashboard';
 
 import { CartProvider } from './context/CartContext';
 import { FavoritesProvider } from './context/FavoritesContext';
@@ -59,6 +60,7 @@ function App() {
             <Route path="/feed" element={<Feed />} />
             <Route path="/reviews" element={<Reviews />} />
             <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/chef" element={<ChefDashboard />} />
             <Route path="/orders" element={<Orders />} />
             <Route path="/favorites" element={<Favorites />} />
           </Routes>
