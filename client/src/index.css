@@ -1,0 +1,73 @@
+/* Light Mode (Default) */
+:root {
+  --bg-dark: #f4f6f8;        /* Light Background */
+  --bg-card: #ffffff;        /* White Card */
+  --bg-sidebar: #ffffff;     /* White Sidebar */
+  --text-primary: #12141e;   /* Dark Text */
+  --text-secondary: #5f6368; /* Grey Text */
+  --accent-blue: #00bcd4;
+  --accent-yellow: #ffc107;
+  --danger: #f44336;
+  --success: #4caf50;
+  
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+
+  --border-radius-sm: 8px;
+  --border-radius-md: 12px;
+  --border-radius-lg: 20px;
+}
+
+/* Dark Mode Override */
+[data-theme='dark'] {
+  --bg-dark: #12141e;
+  --bg-card: #1f212d;
+  --bg-sidebar: #1f212d;
+  --text-primary: #ffffff;
+  --text-secondary: #8a8b96;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', sans-serif; /* Setup in index.html */
+  background-color: var(--bg-dark);
+  color: var(--text-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+ul {
+  list-style: none;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  outline: none;
+  font-family: inherit;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-dark); 
+}
+::-webkit-scrollbar-thumb {
+  background: #333; 
+  border-radius: 4px;
+}
