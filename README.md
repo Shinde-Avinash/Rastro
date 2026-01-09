@@ -5,6 +5,8 @@
 ---
 
 ## ✨ Highlights
+<img width="1364" height="597" alt="image" src="https://github.com/user-attachments/assets/f3c87953-2f1e-45dc-bafe-c2c70ed5ab56" />
+<img width="1359" height="597" alt="image" src="https://github.com/user-attachments/assets/778c1195-bdd4-40a2-9e4b-4be0c4ac63ab" />
 
 * ⚡ Fast and responsive UI built with **React + Vite**
 * 🛒 Secure food ordering with authentication
